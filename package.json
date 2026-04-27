@@ -1,0 +1,15 @@
+{
+  "name": "metro-atlanta-equity-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "OBSERVABLE_TELEMETRY_DISABLE=true observable preview",
+    "build": "OBSERVABLE_TELEMETRY_DISABLE=true observable build",
+    "deploy": "observable deploy",
+    "clean": "observable clean"
+  },
+  "dependencies": {
+    "@observablehq/framework": "^1.13.4"
+  }
+}
