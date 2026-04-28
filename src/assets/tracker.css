@@ -260,6 +260,15 @@ h1, h2, h3, h4 {
   border-top: 1px dashed var(--rule);
   font-size: 12px;
 }
+.status-card__rule {
+  border: none;
+  border-top: 1px solid var(--rule);
+  margin: 6px 0;
+}
+.status-card__num--sm {
+  font-size: 48px;
+}
+[data-density="compact"] .status-card__num--sm { font-size: 40px; }
 
 /* Trend indicators */
 .trend {

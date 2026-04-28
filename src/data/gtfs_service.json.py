@@ -357,6 +357,12 @@ def build_stop_summary(zip_path, op_id, wkd_trip_ids, wkend_sids, headways):
             for r in route_ids
             if r in headways and headways[r]["peak_headway_minutes"] is not None
         ]
+        bus_rids    = {r for r in route_ids if str(r2type.get(str(r), "3")).strip() == "3"}
+        bus_hw_vals = [
+            headways[r]["peak_headway_minutes"]
+            for r in bus_rids
+            if r in headways and headways[r]["peak_headway_minutes"] is not None
+        ]
         c = coord_map[stop_id]
         records.append({
             "stop_id":          f"{op_id}:{stop_id}",
@@ -365,6 +371,7 @@ def build_stop_summary(zip_path, op_id, wkd_trip_ids, wkend_sids, headways):
             "stop_lon":         c["stop_lon"],
             "route_ids":        route_ids,
             "min_peak_headway": min(hw_vals) if hw_vals else None,
+            "min_bus_headway":  min(bus_hw_vals) if bus_hw_vals else None,
             "has_fg":           bool(route_types & FG_TYPES),
             "has_weekend_svc":  bool(route_ids & wkend_route_ids),
         })
@@ -450,7 +457,9 @@ def aggregate_to_tracts(joined, all_geoids):
             "operators_serving":            [],
             "average_peak_headway_minutes": None,
             "best_peak_headway_minutes":    None,
+            "best_bus_headway_minutes":     None,
             "has_fixed_guideway_access":    False,
+            "has_frequent_bus_access":      False,
             "weekday_only_service":         None,
             "transit_desert":               True,
         }
@@ -469,7 +478,8 @@ def aggregate_to_tracts(joined, all_geoids):
         )
         has_fg    = bool(grp["has_fg"].any())
         has_wkend = bool(grp["has_weekend_svc"].any())
-        hws = grp["min_peak_headway"].dropna().tolist()
+        hws     = grp["min_peak_headway"].dropna().tolist()
+        bus_hws = grp["min_bus_headway"].dropna().tolist()
 
         out[geoid].update({
             "stop_count":                   int(grp["stop_id"].nunique()),
@@ -477,7 +487,9 @@ def aggregate_to_tracts(joined, all_geoids):
             "operators_serving":            ops,
             "average_peak_headway_minutes": round(sum(hws) / len(hws), 1) if hws else None,
             "best_peak_headway_minutes":    round(min(hws), 1) if hws else None,
+            "best_bus_headway_minutes":     round(min(bus_hws), 1) if bus_hws else None,
             "has_fixed_guideway_access":    has_fg,
+            "has_frequent_bus_access":      bool(min(bus_hws) <= 15) if bus_hws else False,
             "weekday_only_service":         not has_wkend,
             "transit_desert":               False,
         })

@@ -39,16 +39,21 @@ title: Metro Atlanta Transit Equity & Access Tracker
   const kpis = await FileAttachment("./data/marta_kpis.json").json();
 
   // Card 1 — Service Equity
-  // Rank all tracts with non-null income, take bottom 25% as Q1.
+  // Rank all tracts with non-null income, take bottom 25% as Q1 and top 25% as Q4.
   const withIncome = acs.tracts.filter(t => t.median_household_income_usd != null);
   withIncome.sort((a, b) => a.median_household_income_usd - b.median_household_income_usd);
   const q1Count   = Math.floor(withIncome.length * 0.25);
   const q1Tracts  = withIncome.slice(0, q1Count);
+  const q4Tracts  = withIncome.slice(withIncome.length - q1Count);
   const q1Ceiling = withIncome[q1Count - 1].median_household_income_usd;
   const fgMap     = new Map(gtfs.tracts.map(t => [t.geoid, t]));
-  const q1FGCount = q1Tracts.filter(t => fgMap.get(t.geoid)?.has_fixed_guideway_access).length;
-  const equityPct = (q1FGCount / q1Tracts.length * 100).toFixed(1);
-  const q1Fmt     = q1Ceiling.toLocaleString("en-US", {
+  const q1FGCount  = q1Tracts.filter(t => fgMap.get(t.geoid)?.has_fixed_guideway_access).length;
+  const q1BusCount = q1Tracts.filter(t => fgMap.get(t.geoid)?.has_frequent_bus_access).length;
+  const q4BusCount = q4Tracts.filter(t => fgMap.get(t.geoid)?.has_frequent_bus_access).length;
+  const equityPct  = (q1FGCount  / q1Tracts.length * 100).toFixed(1);
+  const busPct     = (q1BusCount / q1Tracts.length * 100).toFixed(1);
+  const q4BusPct   = (q4BusCount / q4Tracts.length * 100).toFixed(1);
+  const q1Fmt      = q1Ceiling.toLocaleString("en-US", {
     style: "currency", currency: "USD", maximumFractionDigits: 0
   });
 
@@ -78,6 +83,10 @@ title: Metro Atlanta Transit Equity & Access Tracker
       <div class="status-card__headline"><span class="status-card__num">${equityPct}%</span></div>
       <p class="status-card__lede">of lowest-quartile income tracts have rail or streetcar access within ½ mile.</p>
       <p class="status-card__detail">Q1 income tracts: median household income below ${q1Fmt}</p>
+      <hr class="status-card__rule" />
+      <div class="status-card__headline"><span class="status-card__num status-card__num--sm">${busPct}%</span></div>
+      <p class="status-card__lede">of those same tracts have frequent bus access (peak headway ≤ 15 min, ½ mile walkshed)</p>
+      <p class="status-card__detail">vs. ${q4BusPct}% in highest-quartile tracts — urban bus density exceeds suburban</p>
       <div class="status-card__foot">
         <a href="#service-equity" class="link">View detail →</a>
       </div>
