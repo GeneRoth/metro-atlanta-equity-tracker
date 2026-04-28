@@ -1,8 +1,12 @@
 # Python dependencies for data loaders
 # Install: pip install -r requirements.txt
 
-# NTD loader (ntd_operations.json.py)
+# HTTP + HTML (NTD loader, MARTA KPI scraper, GTFS downloader)
 requests>=2.31.0
-
-# MARTA KPI scraper — deferred to Phase 3 (src/data/marta_kpis.json.py)
 beautifulsoup4>=4.12.0
+
+# GTFS service frequency loader (gtfs_service.json.py)
+pandas>=2.0.0
+geopandas>=0.14.0
+shapely>=2.0.0
+pygris>=0.1.6
