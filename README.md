@@ -64,15 +64,31 @@ cd metro-atlanta-equity-tracker
 # Install Node dependencies
 npm install
 
-# (Optional) Set up Python virtual environment for data loaders
+# Set up Python virtual environment for data loaders
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt  # (coming in Phase 2)
+pip install -r requirements.txt
+
+# Configure environment variables (Census API key)
+cp .env.example .env
+# Edit .env and add your Census API key — see "Data loader credentials" below
 
 # Start dev server — runs loaders on demand, live reload
 npm run dev
 # → http://localhost:3000
 ```
+
+### Data loader credentials
+
+The Census ACS demographic loader (`src/data/acs_demographics.json.py`) uses the [Census Bureau Data API](https://api.census.gov). No key is strictly required for low-volume access, but a free key is recommended for reliable rate limits.
+
+**To obtain a Census API key:**
+1. Register at [api.census.gov/data/key_signup.html](https://api.census.gov/data/key_signup.html)
+2. Activation link arrives by email (usually within a few minutes)
+3. Add the key to your `.env` file:
+   ```
+   CENSUS_API_KEY=your_key_here
+   ```
 
 **Build the static site:**
 
