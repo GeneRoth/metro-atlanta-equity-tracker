@@ -13,6 +13,9 @@ yarn-error.log*
 # Python
 __pycache__/
 *.py[cod]
+
+# Data loader cache (raw API downloads, not committed)
+src/data/cache/
 *$py.class
 *.pyc
 .venv/
