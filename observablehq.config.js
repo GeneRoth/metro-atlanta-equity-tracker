@@ -1,6 +1,9 @@
 export default {
   root: "src",
   title: "Metro Atlanta Transit Equity & Access Tracker",
+  interpreters: {
+    ".py": ["python"],
+  },
   pages: [
     {name: "Service Equity", path: "/service-equity"},
     {name: "Accessibility", path: "/accessibility"},
