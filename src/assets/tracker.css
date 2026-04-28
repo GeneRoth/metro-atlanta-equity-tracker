@@ -270,6 +270,55 @@ h1, h2, h3, h4 {
 }
 [data-density="compact"] .status-card__num--sm { font-size: 40px; }
 
+/* ===== Map legend row ===== */
+.map-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--ink-65);
+  margin: 10px 0 24px 0;
+}
+.map-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-legend-line {
+  display: inline-block;
+  width: 24px;
+  height: 2px;
+}
+.map-legend-line--fg {
+  height: 3px;
+  background: #2a5e5f;
+}
+
+/* ===== Chart callout ===== */
+.chart-callout {
+  margin: 16px 0 0 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--warn, #d4a017);
+  background: var(--panel-bg);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-65);
+  max-width: 760px;
+}
+.chart-callout__flag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--warn, #d4a017);
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  padding: 1px 5px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
 /* Trend indicators */
 .trend {
   display: inline-flex;
