@@ -423,6 +423,10 @@ h1, h2, h3, h4 {
 [data-density="compact"] .status-card__lede { font-size: 16px; }
 [data-density="compact"] .section-header h3 { font-size: 22px; }
 
+/* ===== Status-row column count variants ===== */
+.status-row--4col { grid-template-columns: repeat(4, 1fr); }
+.status-row--2col { grid-template-columns: repeat(2, 1fr); max-width: 860px; }
+
 /* ===== Observable Framework overrides ===== */
 /* Keep Framework's nav/sidebar; override its body font and color tokens to match our system */
 :root {
