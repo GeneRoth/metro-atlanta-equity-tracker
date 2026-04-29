@@ -2,7 +2,7 @@
 Census ACS 5-year tract-level demographic loader.
 Observable Framework data loader — writes JSON to stdout.
 
-Source: ACS 5-year estimates, 2019-2023 vintage (December 2024 release)
+Source: ACS 5-year estimates, 2020-2024 vintage (December 2024 release)
 Coverage: 10-county metro Atlanta spanning MARTA, CobbLinc, Ride Gwinnett,
           and Xpress service areas
 
@@ -23,7 +23,7 @@ import requests
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 
-API_BASE  = "https://api.census.gov/data/2023/acs/acs5"
+API_BASE  = "https://api.census.gov/data/2024/acs/acs5"
 CACHE_DIR = Path(__file__).parent / "cache" / "census-acs-raw"
 STATE     = "13"  # Georgia
 
@@ -54,16 +54,16 @@ RACE_VARS = ["B03002_001E", "B03002_003E"]   # [total, white-alone-non-Hispanic]
 
 LEP_DENOM = "B16005_001E"                    # population 5+
 LEP_VARS  = [
-    # Native-born: speak English "not well" + "not at all"
-    "B16005_007E", "B16005_008E",   # Spanish
-    "B16005_012E", "B16005_013E",   # Other Indo-European
-    "B16005_017E", "B16005_018E",   # Asian/Pacific Island
-    "B16005_022E", "B16005_023E",   # Other languages
-    # Foreign-born: speak English "not well" + "not at all"
-    "B16005_029E", "B16005_030E",   # Spanish
-    "B16005_034E", "B16005_035E",   # Other Indo-European
-    "B16005_039E", "B16005_040E",   # Asian/Pacific Island
-    "B16005_044E", "B16005_045E",   # Other languages
+    # Native-born: speak English "well", "not well", + "not at all"
+    "B16005_006E", "B16005_007E", "B16005_008E",   # Spanish
+    "B16005_011E", "B16005_012E", "B16005_013E",   # Other Indo-European
+    "B16005_016E", "B16005_017E", "B16005_018E",   # Asian/Pacific Island
+    "B16005_021E", "B16005_022E", "B16005_023E",   # Other languages
+    # Foreign-born: speak English "well", "not well", + "not at all"
+    "B16005_028E", "B16005_029E", "B16005_030E",   # Spanish
+    "B16005_033E", "B16005_034E", "B16005_035E",   # Other Indo-European
+    "B16005_038E", "B16005_039E", "B16005_040E",   # Asian/Pacific Island
+    "B16005_043E", "B16005_044E", "B16005_045E",   # Other languages
 ]
 # lep_share = sum(LEP_VARS) / B16005_001E
 
@@ -148,7 +148,7 @@ def process_row(row_dict, county_name):
     minority_n = (race_total - white_nh) if (race_total is not None and white_nh is not None) else None
     minority_share = safe_share(minority_n, race_total)
 
-    # LEP share — sum across all 16 nativity×language sub-cells
+    # LEP share — sum across all 24 nativity×language sub-cells
     lep_denom  = to_int(row_dict[LEP_DENOM])
     lep_parts  = [to_int(row_dict[v]) for v in LEP_VARS]
     if lep_denom is None:
@@ -240,11 +240,17 @@ def main():
 
     output = {
         "fetched_at":       datetime.now(timezone.utc).isoformat(),
-        "source":           "U.S. Census Bureau, ACS 5-year estimates 2019-2023",
+        "source":           "U.S. Census Bureau, ACS 5-year estimates 2020–2024",
         "api_endpoint":     API_BASE,
         "geographic_scope": (
             "Metro Atlanta — 10 counties spanning MARTA, CobbLinc, "
             "Ride Gwinnett, and Xpress service areas"
+        ),
+        "lep_methodology": (
+            "Speaks English less than 'very well' — includes 'well', 'not well', and 'not at all' "
+            "proficiency categories. 24 source variables from B16005, summed across native-born and "
+            "foreign-born populations and all four language groups. Aligns with the common Title VI "
+            "LEP standard of persons who speak English less than 'very well.'"
         ),
         "tract_count": n,
         "tracts":      all_tracts,
