@@ -109,7 +109,7 @@ const overlay = view(Inputs.radio(
             `Population: ${p.total_population.toLocaleString()}`,
             cfg ? `${cfg.label}: ${pct(p._val)}` : null,
             `Stops: ${p.stop_count}   Routes: ${p.route_count}`,
-            `Fixed-guideway: ${p.has_fixed_guideway ? "Yes" : "No"}`,
+            `Fixed-guideway access (≥25% tract area within ½-mile buffer): ${p.has_fixed_guideway ? "Yes" : "No"}`,
             `Best peak headway: ${hw}`,
           ].filter(Boolean).join("\n");
         },

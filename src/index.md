@@ -81,11 +81,11 @@ title: Metro Atlanta Transit Equity & Access Tracker
     <article class="status-card">
       <div class="status-card__eyebrow">Service equity</div>
       <div class="status-card__headline"><span class="status-card__num">${equityPct}%</span></div>
-      <p class="status-card__lede">of lowest-quartile income tracts have rail or streetcar access within ½ mile.</p>
+      <p class="status-card__lede">of lowest-quartile income tracts have rail or streetcar access within ½ mile (25% area-overlap threshold).</p>
       <p class="status-card__detail">Q1 income tracts: median household income below ${q1Fmt}</p>
       <hr class="status-card__rule" />
       <div class="status-card__headline"><span class="status-card__num status-card__num--sm">${busPct}%</span></div>
-      <p class="status-card__lede">of those same tracts have frequent bus access (peak headway ≤ 15 min, ½ mile walkshed)</p>
+      <p class="status-card__lede">of those same tracts have frequent bus access (peak headway ≤ 15 min, ½-mile straight-line buffer, 25% area-overlap threshold)</p>
       <p class="status-card__detail">vs. ${q4BusPct}% in highest-quartile tracts — urban bus density exceeds suburban</p>
       <div class="status-card__foot">
         <a href="#service-equity" class="link">View detail →</a>
@@ -113,9 +113,3 @@ title: Metro Atlanta Transit Equity & Access Tracker
 }
 ```
 
-<div class="placeholder-notice">
-  <p>
-    <strong>Phase 1 scaffolding.</strong> Dashboard pages are under construction.
-    Data loaders and chart components will populate in Phase 2.
-  </p>
-</div>

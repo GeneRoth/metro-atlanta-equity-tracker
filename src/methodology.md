@@ -65,7 +65,7 @@ Tracts with no service are assigned a sentinel headway of 120 minutes for quarti
 
 ### ½-mile straight-line proximity buffer
 
-The ½-mile straight-line proximity buffer radius follows the FTA's Title VI analysis threshold for fixed-guideway access. All spatial operations use the UTM Zone 16N projection (EPSG:32616), which provides accurate meter-scale distances across the Atlanta region. Stop buffers are generated at 804.672 meters (the exact metric equivalent of ½ mile). Overlap fractions are computed by intersecting the buffered stop polygons with each tract polygon and dividing intersection area by tract area.
+The ½-mile straight-line proximity buffer radius follows the FTA's Title VI analysis threshold for fixed-guideway access. The 25% area-overlap threshold used to classify tracts as having access is the dashboard's own analytical choice, not an FTA requirement. All spatial operations use the UTM Zone 16N projection (EPSG:32616), which provides accurate meter-scale distances across the Atlanta region. Stop buffers are generated at 804.672 meters (the exact metric equivalent of ½ mile). Overlap fractions are computed by intersecting the buffered stop polygons with each tract polygon and dividing intersection area by tract area.
 
 This is a straight-line proximity measure consistent with common Title VI transit-access practice; it does not reflect actual walkability, sidewalks, barriers, or pedestrian network routing. Population-weighted access using Census block-level data is a candidate refinement for a future version, providing a more accurate picture by weighting access by where residents actually live within tracts. That method requires Census block-level joins and adds complexity beyond v1's scope.
 
