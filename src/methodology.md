@@ -21,11 +21,11 @@ This page documents the data sources, analytical choices, and known limitations 
 
 ### U.S. Census American Community Survey (ACS)
 
-Demographic estimates come from the ACS 5-year estimates for the 2019–2023 period, the most recent available vintage at the time of publication. The geography is tract-level across 10 metro Atlanta counties: Cherokee, Clayton, Cobb, DeKalb, Douglas, Fayette, Forsyth, Fulton, Gwinnett, and Henry. The analysis uses 1,224 populated Census tracts after filtering out tracts with zero total population.
+Demographic estimates come from the ACS 5-year estimates for the 2020–2024 period, the most recent available vintage as of the April 2026 refresh. The geography is tract-level across 10 metro Atlanta counties: Cherokee, Clayton, Cobb, DeKalb, Douglas, Forsyth, Fulton, Gwinnett, Henry, and Rockdale. The analysis uses 1,224 populated Census tracts after filtering out tracts with zero total population.
 
 Five tables were extracted via the Census Bureau's Data API. Table **B01003** provides total population. Table **B03002** provides the Hispanic-or-Latino and non-Hispanic racial breakdown used to compute minority share. Table **B16005** provides language-at-home and English-speaking-ability counts, which form the basis of the limited English proficiency estimate. Table **B17001** provides poverty-level counts relative to the federal poverty line. Table **B19013** provides median household income, which drives the income quartile assignment.
 
-The LEP estimate draws from 16 variables in B16005 rather than a single field. The table separately reports four language groups — Spanish; other Indo-European; Asian and Pacific Islander; other languages — and, within each group, counts both native-born and foreign-born populations who speak English "not well" or "not at all." Including native-born limited-English speakers is analytically necessary: places like Norcross, Chamblee, and parts of Gwinnett County have long-established native-born communities whose members speak English at limited proficiency. An LEP measure that counts only foreign-born speakers would systematically undercount these communities and understate the transit equity stakes in those areas.
+The LEP estimate draws from 24 variables in B16005 rather than a single field. The table separately reports four language groups — Spanish; other Indo-European; Asian and Pacific Islander; other languages — and, within each group, counts both native-born and foreign-born populations who speak English "well," "not well," or "not at all." Summing all three proficiency tiers below "very well" aligns this measure with the common FTA Title VI LEP standard of persons who speak English less than "very well." Including native-born limited-English speakers is analytically necessary: places like Norcross, Chamblee, and parts of Gwinnett County have long-established native-born communities whose members speak English at limited proficiency. An LEP measure that counts only foreign-born speakers would systematically undercount these communities and understate the transit equity stakes in those areas.
 
 ### Federal Transit Administration National Transit Database (NTD)
 
@@ -41,7 +41,7 @@ MARTA publishes 33 performance indicators across eight scorecard categories on i
 
 MARTA does not publish historical KPI data as machine-readable structured data. The trend charts on each KPI page are rendered client-side from JavaScript — they display data in a browser canvas but do not expose it as a downloadable file, a CSV, or an API endpoint. As a result, this dashboard contains only the most recent monthly snapshot for each indicator; twelve-month trend series are not available. This is a publishing choice by MARTA, not a technical limitation of the scraper. A reader who wants trend data would need to manually record values month over month, or petition MARTA to publish historical series in structured form.
 
-One additional gap: no MARTA route in the April 2026 GTFS feed carries a `route_type` value designating Bus Rapid Transit. The dashboard therefore captures only heavy rail (type 1) and streetcar (type 0) as fixed-guideway. If MARTA were to formally designate a BRT corridor in its GTFS feed, the service equity calculations would update automatically on next refresh.
+GTFS `route_type` values 0 (tram, streetcar, light rail), 1 (subway, metro), and 2 (rail, generally including intercity and regional rail) are treated as fixed-guideway. In the Atlanta-region feeds reviewed in April 2026, `route_type=0` captures the Atlanta Streetcar and `route_type=1` captures MARTA heavy rail. No route in the feeds is classified as `route_type=2` or as Bus Rapid Transit; if MARTA were to designate a BRT corridor formally, the dashboard's service equity calculations would update automatically on the next refresh.
 
 ### General Transit Feed Specification (GTFS) feeds
 
@@ -57,23 +57,31 @@ Three anomalies were identified and addressed during feed processing. First, Gwi
 
 Each of the 1,224 tracts is assigned to an income quartile based on its ACS median household income (table B19013). Quartile boundaries are computed across all tracts with a non-null income value; tracts missing income data are excluded from quartile charts but remain in the map layer. The bottom 25% by income form Q1 (lowest-income); the top 25% form Q4 (highest-income).
 
-Fixed-guideway access is defined as having at least one GTFS stop with `route_type` ∈ {0, 1, 2} — streetcar, heavy rail, or commuter rail — within a ½-mile walkshed of any point in the tract. In practice this means MARTA rail stations and the Atlanta Streetcar; no commuter rail operates in the current feed. The service equity headline figure — the share of Q1 tracts with fixed-guideway access — is a count of Q1 tracts where `has_fixed_guideway_access = true` divided by total Q1 tracts.
+A tract is classified as having fixed-guideway access if at least 25% of the tract's polygon area falls within a ½-mile straight-line proximity buffer around fixed-guideway stops. The 25% threshold is a best-practical-v1 choice — strict enough to reduce sensitivity to incidental tract-edge contacts, permissive enough to include tracts where fixed-guideway service reasonably reaches a meaningful portion of the tract. Sensitivity checks at 10% and 50% thresholds are computed alongside the 25% headline value and are available in the source JSON so reviewers can test the metric's robustness to threshold choice. A more rigorous v2 method would weight access by where tract residents actually live, using Census block-level population data. The service equity headline figure is a count of Q1 tracts where `has_fixed_guideway_access_25pct = true` divided by total Q1 tracts.
 
-Peak headway per tract is the minimum (best) headway across all routes with stops in the tract during the morning and afternoon peak windows, population-weighted across the tract's routes. Tracts with no service are assigned a sentinel headway of 120 minutes for quartile-averaging purposes and are explicitly labeled as transit deserts in all charts.
+A tract is classified as having bus access if at least 25% of the tract's polygon area falls within the dashboard's bus-stop straight-line proximity buffer. The 25% threshold is used as the headline measure to reduce sensitivity to incidental tract-edge contacts. Sensitivity checks at 10% and 50% thresholds are computed alongside the 25% headline value and are available in the source JSON. This is an area-based proximity measure, not a true pedestrian-network ½-mile straight-line proximity buffer and not a population-weighted access measure.
 
-### Walkshed definition
+Tracts with no service are assigned a sentinel headway of 120 minutes for quartile-averaging purposes and are explicitly labeled as transit deserts in all charts.
 
-The ½-mile walkshed radius follows the FTA's Title VI analysis threshold for fixed-guideway access. All spatial operations use the UTM Zone 16N projection (EPSG:32616), which provides accurate meter-scale distances across the Atlanta region. Stop buffers are generated at 804.672 meters (the exact metric equivalent of ½ mile). Census tract centroids are checked for containment within stop buffer polygons using `geopandas.sjoin` with a `within` predicate.
+### ½-mile straight-line proximity buffer
+
+The ½-mile straight-line proximity buffer radius follows the FTA's Title VI analysis threshold for fixed-guideway access. All spatial operations use the UTM Zone 16N projection (EPSG:32616), which provides accurate meter-scale distances across the Atlanta region. Stop buffers are generated at 804.672 meters (the exact metric equivalent of ½ mile). Overlap fractions are computed by intersecting the buffered stop polygons with each tract polygon and dividing intersection area by tract area.
+
+This is a straight-line proximity measure consistent with common Title VI transit-access practice; it does not reflect actual walkability, sidewalks, barriers, or pedestrian network routing. Population-weighted access using Census block-level data is a candidate refinement for a future version, providing a more accurate picture by weighting access by where residents actually live within tracts. That method requires Census block-level joins and adds complexity beyond v1's scope.
 
 ### Peak headway computation
 
-Peak windows are defined as 7:00–9:00 AM and 4:00–6:00 PM on weekdays. The snapshot date is **April 22, 2026** — a Wednesday, chosen as a standard midweek service day unaffected by holiday or special-event schedules. For each route, headway is computed as the average gap between consecutive trip departure times at the first stop in the canonical direction (`direction_id = "0"`) during each peak window. The two peak-window headways are averaged to produce a single daily peak headway per route. Tract-level headway is the minimum across all routes serving that tract — that is, the best service available at the tract, not the average.
+Peak windows are defined as 7:00–9:00 AM and 4:00–6:00 PM on weekdays. The snapshot date is **April 22, 2026** — a Wednesday, chosen as a standard midweek service day unaffected by holiday or special-event schedules. For each route, headway is computed as 120 minutes divided by the number of first-stop departures in the canonical direction (`direction_id = "0"`) within each 2-hour peak window. The morning and afternoon per-window headways are averaged to produce a single daily peak headway per route.
+
+Peak headway is calculated per route during those windows. For each tract, the dashboard reports the best available peak headway among routes whose stop-buffer coverage overlaps at least 25% of the tract area. This represents the most frequent service available within the tract under the dashboard's 25% area-overlap access rule. It is not an average across all routes and is not population-weighted. Route-level eligibility, rather than individual-stop eligibility, ensures that routes serving a tract through cumulative stop coverage are properly counted, while preventing single edge-clipping stops from establishing a tract's best headway.
+
+To avoid double-counting bidirectional service, the current version uses one canonical direction per route, `direction_id = "0"` in GTFS. Direction-specific headway analysis is a candidate refinement for a future version, since service can differ meaningfully by direction during peak periods — for example, commuter routes may run denser inbound than outbound. The dashboard's headway logic is acceptable and defensible for v1 with this caveat disclosed.
 
 ### Demographic computations
 
 **Minority share** is computed from B03002: total population minus the non-Hispanic white alone count, divided by total population.
 
-**LEP share** is computed from B16005: the sum of all "speak English not well" and "speak English not at all" counts across all four language groups and both nativity categories (native-born and foreign-born), divided by total population aged 5 and over. The 16-variable construction is described above under ACS sources.
+**LEP share** is computed from B16005: the sum of all "speak English well," "speak English not well," and "speak English not at all" counts across all four language groups and both nativity categories (native-born and foreign-born), divided by total population aged 5 and over — 24 source variables in total. This aligns with the common Title VI LEP standard of persons who speak English less than "very well." The variable construction is described in detail under ACS sources above.
 
 **Poverty share** is computed from B17001: persons for whom poverty status is determined and whose income is below 100% of the federal poverty line, divided by the total count for whom poverty status is determined.
 
@@ -92,9 +100,15 @@ CobbLinc's FY2024 cost per trip ($32.41) is substantially higher than MARTA's ($
 - **Station-level elevator and escalator status is not available.** MARTA's KPI pages publish system-wide availability percentages only. A station-by-station accessibility grid is not derivable from the published data.
 - **Bus weekend headway is not computed in this version.** Peak weekday headway is the only headway metric. Weekend service frequency — which differs materially for many routes — is a planned addition.
 - **NTD data lags approximately two years.** FY2024 is the most recent complete year in the database as of April 2026. Ridership and cost figures do not reflect current-year operations.
-- **ACS demographics are updated annually but slowly.** The 2019–2023 five-year estimates represent the community as it was during that period, not in real time. Fast-growing counties and tracts undergoing demographic transition may not fully reflect current conditions.
+- **ACS demographics are updated annually but slowly.** The 2020–2024 five-year estimates represent the community as it was during that period, not in real time. Fast-growing counties and tracts undergoing demographic transition may not fully reflect current conditions.
 - **This is a snapshot dashboard, not a live feed.** Data is refreshed quarterly. Values shown are current as of the most recent refresh, not as of the moment of page load.
 - **Coverage is limited to 10 counties.** The broader Atlanta–Sandy Springs–Roswell MSA includes 30-plus counties. Transit operators in outer counties are not included in this version.
+
+---
+
+## April 2026 technical review
+
+An external technical review in April 2026 surfaced refinements that have been incorporated: the LEP definition was revised to the common Title VI standard of persons who speak English less than "very well" using 24 source variables from ACS table B16005; the ACS vintage was upgraded from 2019–2023 to 2020–2024; the spatial access methodology was revised from boundary/adjacency-based access to polygon-overlap thresholds, with 25% as the headline threshold and 10% and 50% as sensitivity checks, to reduce sensitivity to incidental tract-edge contacts; tract-level headway aggregation is now scoped to routes meeting the 25% overlap criterion; and the description of headway aggregation was clarified as "best available" rather than "population-weighted." The dashboard improves with feedback; this disclosure documents the changes.
 
 ---
 
