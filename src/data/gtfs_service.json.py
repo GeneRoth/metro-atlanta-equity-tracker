@@ -443,56 +443,193 @@ def stops_to_tracts(all_stops_df, tracts_gdf):
     return joined
 
 
+# ── Overlap fractions and route-level headway eligibility ─────────────────────
+
+def compute_tract_service_metrics(all_stops_df, tracts_gdf, all_route_records):
+    """
+    B1 + B3: Compute per-tract polygon-area overlap fractions and route-level
+    headway eligibility.
+
+    B1 — For each tract:
+      fixed_guideway_overlap_fraction = area(tract ∩ union of FG stop buffers) / tract area
+      bus_overlap_fraction            = area(tract ∩ union of bus stop buffers) / tract area
+
+    B3 — For each route, compute the route footprint (union of its stop buffers).
+      A route qualifies for a tract if route-footprint overlap fraction >= 0.25.
+      Only qualifying routes contribute to the tract's best headway.
+
+    Returns:
+      tract_fracs     : dict geoid → {fg: float, bus: float}
+      tract_qualifying: dict geoid → [(peak_headway_minutes, is_bus)]
+    """
+    import geopandas as gpd
+    from collections import defaultdict
+    from shapely.ops import unary_union
+
+    log("  projecting stops and tracts for overlap computation...")
+    stops_gdf = gpd.GeoDataFrame(
+        all_stops_df,
+        geometry=gpd.points_from_xy(all_stops_df.stop_lon, all_stops_df.stop_lat),
+        crs="EPSG:4326",
+    ).to_crs(SPATIAL_CRS)
+    stops_gdf = stops_gdf.reset_index(drop=True)
+    stops_gdf["buf"] = stops_gdf.geometry.buffer(HALF_MILE_M)
+
+    tracts_proj = tracts_gdf.to_crs(SPATIAL_CRS).reset_index(drop=True).copy()
+    tracts_proj["tract_area"] = tracts_proj.geometry.area
+
+    # ── B1: Unary unions → vectorised per-tract overlap fractions ─────────────
+    fg_bufs  = stops_gdf.loc[stops_gdf["has_fg"],                 "buf"].values
+    bus_bufs = stops_gdf.loc[stops_gdf["min_bus_headway"].notna(), "buf"].values
+    log(f"  FG stops buffered: {len(fg_bufs)}   bus stops buffered: {len(bus_bufs)}")
+
+    log("  building FG union and computing per-tract FG overlap fractions...")
+    if len(fg_bufs) > 0:
+        fg_union = unary_union(fg_bufs)
+        tracts_proj["fg_frac"] = (
+            tracts_proj.geometry.intersection(fg_union).area
+            / tracts_proj["tract_area"]
+        ).clip(0.0, 1.0).fillna(0.0)
+    else:
+        tracts_proj["fg_frac"] = 0.0
+
+    log("  building bus union and computing per-tract bus overlap fractions...")
+    if len(bus_bufs) > 0:
+        bus_union = unary_union(bus_bufs)
+        tracts_proj["bus_frac"] = (
+            tracts_proj.geometry.intersection(bus_union).area
+            / tracts_proj["tract_area"]
+        ).clip(0.0, 1.0).fillna(0.0)
+    else:
+        tracts_proj["bus_frac"] = 0.0
+
+    tract_fracs = {
+        row["GEOID"]: {"fg": float(row["fg_frac"]), "bus": float(row["bus_frac"])}
+        for _, row in tracts_proj.iterrows()
+    }
+
+    # ── B3: Route footprint overlaps → qualifying routes per tract ────────────
+    # Build (operator_id, route_id) → list of stop buffers
+    route_stop_bufs: dict = defaultdict(list)
+    for _, row in stops_gdf.iterrows():
+        op = row["operator_id"]
+        for rid in row["route_ids"]:
+            route_stop_bufs[(op, str(rid))].append(row["buf"])
+
+    # Headway + type lookup keyed by (operator_id, route_id)
+    route_info = {
+        (r["operator_id"], str(r["route_id"])): {
+            "headway": r.get("peak_headway_minutes"),
+            "is_bus":  int(r.get("route_type", 3)) not in FG_TYPES,
+        }
+        for r in all_route_records
+    }
+
+    log(f"  computing {len(route_stop_bufs)} route footprint overlaps with tracts...")
+    tracts_indexed = tracts_proj.set_index("GEOID")
+    tract_qualifying: dict = defaultdict(list)  # geoid → [(headway, is_bus)]
+
+    for (op, rid), bufs in route_stop_bufs.items():
+        info = route_info.get((op, rid))
+        if info is None or info["headway"] is None:
+            continue
+        footprint = unary_union(bufs)
+        cand = tracts_indexed[tracts_indexed.geometry.intersects(footprint)]
+        if cand.empty:
+            continue
+        fracs_series = (
+            cand.geometry.intersection(footprint).area / cand["tract_area"]
+        ).clip(0.0, 1.0)
+        for geoid in fracs_series[fracs_series >= 0.25].index:
+            tract_qualifying[geoid].append((info["headway"], info["is_bus"]))
+
+    log(f"  tracts with >= 1 qualifying route: {len(tract_qualifying)}")
+    return tract_fracs, dict(tract_qualifying)
+
+
 # ── Tract aggregation ──────────────────────────────────────────────────────────
 
-def aggregate_to_tracts(joined, all_geoids):
+def aggregate_to_tracts(joined, tract_fracs, tract_qualifying, all_geoids):
     """
     Return list of one record per geoid (all tracts present, zero-service tracts included).
+
+    joined          : GeoDataFrame from stops_to_tracts — used for stop_count,
+                      route_count, operators_serving, weekday_only_service, transit_desert.
+    tract_fracs     : dict geoid → {fg: float, bus: float} from compute_tract_service_metrics.
+    tract_qualifying: dict geoid → [(peak_headway_min, is_bus)] — routes with >= 25% overlap.
     """
     out: dict[str, dict] = {
         geoid: {
-            "geoid":                        geoid,
-            "stop_count":                   0,
-            "route_count":                  0,
-            "operators_serving":            [],
-            "average_peak_headway_minutes": None,
-            "best_peak_headway_minutes":    None,
-            "best_bus_headway_minutes":     None,
-            "has_fixed_guideway_access":    False,
-            "has_frequent_bus_access":      False,
-            "weekday_only_service":         None,
-            "transit_desert":               True,
+            "geoid":                             geoid,
+            "stop_count":                        0,
+            "route_count":                       0,
+            "operators_serving":                 [],
+            # B1 overlap fractions
+            "fixed_guideway_overlap_fraction":   0.0,
+            "bus_overlap_fraction":              0.0,
+            # B2 threshold booleans
+            "has_fixed_guideway_access_10pct":   False,
+            "has_fixed_guideway_access_25pct":   False,
+            "has_fixed_guideway_access_50pct":   False,
+            "has_bus_access_10pct":              False,
+            "has_bus_access_25pct":              False,
+            "has_bus_access_50pct":              False,
+            # headline alias (equals _25pct) kept for dashboard backward compatibility
+            "has_fixed_guideway_access":         False,
+            # B3/B4 route-eligible headways
+            "best_peak_headway_minutes":         None,
+            "best_bus_headway_minutes":          None,
+            "has_frequent_bus_access":           False,
+            "weekday_only_service":              None,
+            "transit_desert":                    True,
         }
         for geoid in all_geoids
     }
 
-    if joined is None or joined.empty:
-        return list(out.values())
+    # Apply overlap fractions and route-eligible headways to every tract
+    for geoid in all_geoids:
+        fracs      = tract_fracs.get(geoid, {"fg": 0.0, "bus": 0.0})
+        qualifying = tract_qualifying.get(geoid, [])
 
-    for geoid, grp in joined.groupby("geoid"):
-        if geoid not in out:
-            continue
-        ops = sorted(grp["operator_id"].unique().tolist())
-        all_rids = frozenset().union(
-            *(rs for rs in grp["route_ids"].tolist() if isinstance(rs, frozenset))
-        )
-        has_fg    = bool(grp["has_fg"].any())
-        has_wkend = bool(grp["has_weekend_svc"].any())
-        hws     = grp["min_peak_headway"].dropna().tolist()
-        bus_hws = grp["min_bus_headway"].dropna().tolist()
+        fg_frac  = round(fracs["fg"],  6)
+        bus_frac = round(fracs["bus"], 6)
+        fg_25    = fg_frac >= 0.25
+
+        qual_hws     = [hw for hw, _      in qualifying]
+        qual_bus_hws = [hw for hw, is_bus in qualifying if is_bus]
 
         out[geoid].update({
-            "stop_count":                   int(grp["stop_id"].nunique()),
-            "route_count":                  len(all_rids),
-            "operators_serving":            ops,
-            "average_peak_headway_minutes": round(sum(hws) / len(hws), 1) if hws else None,
-            "best_peak_headway_minutes":    round(min(hws), 1) if hws else None,
-            "best_bus_headway_minutes":     round(min(bus_hws), 1) if bus_hws else None,
-            "has_fixed_guideway_access":    has_fg,
-            "has_frequent_bus_access":      bool(min(bus_hws) <= 15) if bus_hws else False,
-            "weekday_only_service":         not has_wkend,
-            "transit_desert":               False,
+            "fixed_guideway_overlap_fraction":  fg_frac,
+            "bus_overlap_fraction":             bus_frac,
+            "has_fixed_guideway_access_10pct":  fg_frac  >= 0.10,
+            "has_fixed_guideway_access_25pct":  fg_25,
+            "has_fixed_guideway_access_50pct":  fg_frac  >= 0.50,
+            "has_bus_access_10pct":             bus_frac >= 0.10,
+            "has_bus_access_25pct":             bus_frac >= 0.25,
+            "has_bus_access_50pct":             bus_frac >= 0.50,
+            "has_fixed_guideway_access":        fg_25,
+            "best_peak_headway_minutes":        round(min(qual_hws),     1) if qual_hws     else None,
+            "best_bus_headway_minutes":         round(min(qual_bus_hws), 1) if qual_bus_hws else None,
+            "has_frequent_bus_access":          any(hw <= 15 for hw, is_bus in qualifying if is_bus),
         })
+
+    # Sjoin-derived attributes: stop counts, route counts, operators, weekday flag
+    if joined is not None and not joined.empty:
+        for geoid, grp in joined.groupby("geoid"):
+            if geoid not in out:
+                continue
+            ops      = sorted(grp["operator_id"].unique().tolist())
+            all_rids = frozenset().union(
+                *(rs for rs in grp["route_ids"].tolist() if isinstance(rs, frozenset))
+            )
+            has_wkend = bool(grp["has_weekend_svc"].any())
+            out[geoid].update({
+                "stop_count":           int(grp["stop_id"].nunique()),
+                "route_count":          len(all_rids),
+                "operators_serving":    ops,
+                "weekday_only_service": not has_wkend,
+                "transit_desert":       False,
+            })
 
     return list(out.values())
 
@@ -576,7 +713,7 @@ def main():
     all_geoids = sorted(tracts_gdf["GEOID"].tolist())
     log(f"tract count: {len(all_geoids)}")
 
-    # Spatial join
+    # Spatial join (for stop counts, route counts, operators_serving, weekday flag)
     log("\nspatial join")
     try:
         joined = stops_to_tracts(all_stops, tracts_gdf)
@@ -586,28 +723,61 @@ def main():
         traceback.print_exc(file=sys.stderr)
         sys.exit(1)
 
-    tract_records = aggregate_to_tracts(joined, all_geoids)
+    # Overlap fractions and route-level headway eligibility
+    log("\ncomputing overlap fractions and route-level headway eligibility")
+    try:
+        tract_fracs, tract_qualifying = compute_tract_service_metrics(
+            all_stops, tracts_gdf, all_route_records
+        )
+    except Exception as exc:
+        log(f"FATAL: overlap computation failed: {exc}")
+        traceback.print_exc(file=sys.stderr)
+        sys.exit(1)
+
+    tract_records = aggregate_to_tracts(joined, tract_fracs, tract_qualifying, all_geoids)
     served        = sum(1 for t in tract_records if not t["transit_desert"])
 
     # Validation
-    total_routes = len(all_route_records)
-    total_stops  = len(all_stops)
-    fg_tracts    = sum(1 for t in tract_records if t["has_fixed_guideway_access"])
+    total_routes  = len(all_route_records)
+    total_stops   = len(all_stops)
+    n_tracts      = len(tract_records)
+    fg_10 = sum(1 for t in tract_records if t["has_fixed_guideway_access_10pct"])
+    fg_25 = sum(1 for t in tract_records if t["has_fixed_guideway_access_25pct"])
+    fg_50 = sum(1 for t in tract_records if t["has_fixed_guideway_access_50pct"])
+    bus_10 = sum(1 for t in tract_records if t["has_bus_access_10pct"])
+    bus_25 = sum(1 for t in tract_records if t["has_bus_access_25pct"])
+    bus_50 = sum(1 for t in tract_records if t["has_bus_access_50pct"])
 
     log("\nvalidation:")
     log(f"  routes: {total_routes} (expected ~125)")
     log(f"  stops:  {total_stops} (expected ~8,755)")
-    log(f"  tracts: {len(tract_records)} (expected 1,224)")
-    log(f"  tracts with service: {served}")
-    log(f"  fixed-guideway tracts: {fg_tracts}")
-    log(f"  transit-desert tracts: {len(tract_records) - served}")
+    log(f"  tracts: {n_tracts} (expected 1,224)")
+    log(f"  tracts with any nearby stop: {served}")
+    log(f"  transit-desert tracts: {n_tracts - served}")
+    log(f"  FG access 10%: {fg_10}  ({fg_10/n_tracts*100:.1f}% of tracts)")
+    log(f"  FG access 25%: {fg_25}  ({fg_25/n_tracts*100:.1f}% of tracts)  ← headline")
+    log(f"  FG access 50%: {fg_50}  ({fg_50/n_tracts*100:.1f}% of tracts)")
+    log(f"  Bus access 10%: {bus_10} ({bus_10/n_tracts*100:.1f}% of tracts)")
+    log(f"  Bus access 25%: {bus_25} ({bus_25/n_tracts*100:.1f}% of tracts)  ← headline")
+    log(f"  Bus access 50%: {bus_50} ({bus_50/n_tracts*100:.1f}% of tracts)")
+
+    fg_fracs  = [t["fixed_guideway_overlap_fraction"] for t in tract_records if t["fixed_guideway_overlap_fraction"] > 0]
+    bus_fracs = [t["bus_overlap_fraction"]             for t in tract_records if t["bus_overlap_fraction"]             > 0]
+    if fg_fracs:
+        import statistics
+        log(f"  FG overlap fraction (non-zero tracts): median={statistics.median(fg_fracs):.3f}  mean={statistics.mean(fg_fracs):.3f}")
+    if bus_fracs:
+        import statistics
+        log(f"  Bus overlap fraction (non-zero tracts): median={statistics.median(bus_fracs):.3f}  mean={statistics.mean(bus_fracs):.3f}")
 
     if total_routes < 80:
         log(f"  WARNING: {total_routes} routes — expected ~125")
     if total_stops < 5000:
         log(f"  WARNING: {total_stops} stops — expected ~8,755")
-    if len(tract_records) != len(all_geoids):
-        log(f"  WARNING: tract count {len(tract_records)} != geoid count {len(all_geoids)}")
+    if n_tracts != len(all_geoids):
+        log(f"  WARNING: tract count {n_tracts} != geoid count {len(all_geoids)}")
+    if fg_25 < n_tracts * 0.05:
+        log(f"  WARNING: FG access at 25% threshold ({fg_25} tracts) is below 5% of all tracts — check methodology")
 
     # Spot-check MARTA rail headway (post direction_id=0 filter, expected 8–15 min)
     marta_rail = [
@@ -638,8 +808,8 @@ def main():
     #   13117130101 — Forsyth County exurb, zero stops, verified transit desert
     spot_geoids = {
         "13121011901": "downtown Atlanta (Fulton, MARTA+Xpress, fixed-guideway)",
-        "13067030800": "suburban Cobb (CobbLinc only)",
-        "13117130101": "exurban Forsyth (transit desert)",
+        "13067030800": "suburban Cobb (CobbLinc only, expect bus_25=True, fg=False)",
+        "13117130101": "exurban Forsyth (transit desert, expect all thresholds False)",
     }
     for geoid, label in spot_geoids.items():
         t = next((x for x in tract_records if x["geoid"] == geoid), None)
@@ -647,9 +817,13 @@ def main():
             log(
                 f"  spot-check {geoid} ({label}): "
                 f"stops={t['stop_count']} routes={t['route_count']} "
+                f"fg_frac={t['fixed_guideway_overlap_fraction']:.3f} "
+                f"bus_frac={t['bus_overlap_fraction']:.3f} "
+                f"fg10={t['has_fixed_guideway_access_10pct']} "
+                f"fg25={t['has_fixed_guideway_access_25pct']} "
+                f"bus25={t['has_bus_access_25pct']} "
                 f"best_hw={t['best_peak_headway_minutes']} "
-                f"fg={t['has_fixed_guideway_access']} "
-                f"desert={t['transit_desert']} ops={t['operators_serving']}"
+                f"desert={t['transit_desert']}"
             )
         else:
             log(f"  spot-check {geoid} ({label}): NOT FOUND — regression anchor broken")
@@ -666,6 +840,10 @@ def main():
             "stop_buffer_meters":         HALF_MILE_M,
             "spatial_crs":                SPATIAL_CRS,
             "fixed_guideway_route_types": sorted(FG_TYPES),
+            "access_method":              "polygon_area_overlap_fraction",
+            "headline_overlap_threshold": 0.25,
+            "sensitivity_thresholds":     [0.10, 0.25, 0.50],
+            "headway_route_eligibility":  "route_footprint_overlap_fraction >= 0.25",
             "brt_data_gap": (
                 "No GTFS routes in any of the four feeds carry route_type 11/12 "
                 "or 'BRT' in their route name. The Summerhill BRT corridor is absent "
