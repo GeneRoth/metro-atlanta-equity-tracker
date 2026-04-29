@@ -88,7 +88,7 @@ display(await (async () => {
       <p class="status-card__lede">of those same tracts have frequent bus access (peak headway ≤ 15 min, ½-mile straight-line buffer, 25% area-overlap threshold)</p>
       <p class="status-card__detail">vs. ${q4BusPct}% in highest-quartile tracts — urban bus density exceeds suburban</p>
       <div class="status-card__foot">
-        <a href="#service-equity" class="link">View detail →</a>
+        <a href="./service-equity" class="link">View detail →</a>
       </div>
     </article>
     <article class="status-card">
@@ -97,7 +97,7 @@ display(await (async () => {
       <p class="status-card__lede">${elevLede}</p>
       <p class="status-card__detail">Reading from ${elevMonth}</p>
       <div class="status-card__foot">
-        <a href="#accessibility" class="link">View detail →</a>
+        <a href="./accessibility" class="link">View detail →</a>
       </div>
     </article>
     <article class="status-card">
@@ -106,7 +106,7 @@ display(await (async () => {
       <p class="status-card__lede">stops across ${routesCnt} routes serving four metro Atlanta operators</p>
       <p class="status-card__detail">MARTA · CobbLinc · Ride Gwinnett · Xpress (the ATL)</p>
       <div class="status-card__foot">
-        <a href="#regional-coverage" class="link">View detail →</a>
+        <a href="./regional-coverage" class="link">View detail →</a>
       </div>
     </article>
   </div>`;
