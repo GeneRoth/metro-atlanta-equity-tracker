@@ -33,7 +33,7 @@ title: Metro Atlanta Transit Equity & Access Tracker
 </header>
 
 ```js
-{
+display(await (async () => {
   const acs  = await FileAttachment("./data/acs_demographics.json").json();
   const gtfs = await FileAttachment("./data/gtfs_service.json").json();
   const kpis = await FileAttachment("./data/marta_kpis.json").json();
@@ -110,6 +110,6 @@ title: Metro Atlanta Transit Equity & Access Tracker
       </div>
     </article>
   </div>`;
-}
+})());
 ```
 

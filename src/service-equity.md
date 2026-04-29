@@ -39,7 +39,7 @@ const overlay = view(Inputs.radio(
 ```
 
 ```js
-{
+display((() => {
   const OVERLAY_CFG = {
     minority: {field: "minority_share",  label: "Minority share",     scheme: "Blues"},
     lep:      {field: "lep_share",       label: "LEP share",          scheme: "Oranges"},
@@ -128,7 +128,7 @@ const overlay = view(Inputs.radio(
       ),
     ],
   });
-}
+})());
 ```
 
 <div class="map-legend-row">
@@ -153,7 +153,7 @@ const dimension = view(Inputs.radio(
 ```
 
 ```js
-{
+display((() => {
   const DESERT_HW = 120;
 
   function quartileData(sortField, q1Label, q4Label) {
@@ -232,7 +232,7 @@ const dimension = view(Inputs.radio(
       Plot.ruleX([15], {stroke: "var(--ink-30, #aaa)", strokeWidth: 1, strokeDasharray: "4 3"}),
     ],
   });
-}
+})());
 ```
 
 <div class="chart-callout">

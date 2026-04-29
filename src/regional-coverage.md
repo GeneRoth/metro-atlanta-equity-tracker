@@ -105,7 +105,7 @@ Metro Atlanta's transit landscape spans four independent operators with differen
 ## Operator comparison
 
 ```js
-{
+display((() => {
   const headerCols = [
     ["Operator",             "col-name",  false],
     ["Service area",         "",          false],
@@ -139,13 +139,13 @@ Metro Atlanta's transit landscape spans four independent operators with differen
     </thead>
     <tbody>${tableRows}</tbody>
   </table>`;
-}
+})());
 ```
 
 ## Coverage gaps
 
 ```js
-{
+display((() => {
   const callouts = [
     {
       eyebrow: "MARTA's regional weight",
@@ -171,5 +171,5 @@ Metro Atlanta's transit landscape spans four independent operators with differen
       <p class="callout-cell__body">${c.body}</p>
     </div>`)}
   </div>`;
-}
+})());
 ```

@@ -74,14 +74,12 @@ Accessibility encompasses two distinct regulatory regimes — fixed-route access
 ADA Section 223 requires transit agencies to provide paratransit service comparable in area, hours, and fares to fixed-route service for riders who cannot use fixed-route transit due to disability. MARTA Mobility is a shared-ride, door-to-door service operating throughout the fixed-route service area. The cards below reflect MARTA's performance against its own published targets for the most recent reporting month.
 
 ```js
-{
-  return html`<div class="status-row status-row--4col">
-    ${kpiCard("bsc_mobility_otp",              "On-Time Performance", "of Mobility trips arrived within the on-time service window")}
-    ${kpiCard("bsc_mob_res_call_wait_time",     "Reservation Wait",    "average wait time in the Mobility reservation call queue")}
-    ${kpiCard("bsc_mob_res_call_aban_rate",     "Call Abandonment",    "of reservation calls abandoned before reaching an agent")}
-    ${kpiCard("bsc_mob_cust_complaints_per_1k", "Complaints / 1K",    "complaints per 1,000 Mobility boardings")}
-  </div>`;
-}
+display(html`<div class="status-row status-row--4col">
+  ${kpiCard("bsc_mobility_otp",              "On-Time Performance", "of Mobility trips arrived within the on-time service window")}
+  ${kpiCard("bsc_mob_res_call_wait_time",     "Reservation Wait",    "average wait time in the Mobility reservation call queue")}
+  ${kpiCard("bsc_mob_res_call_aban_rate",     "Call Abandonment",    "of reservation calls abandoned before reaching an agent")}
+  ${kpiCard("bsc_mob_cust_complaints_per_1k", "Complaints / 1K",    "complaints per 1,000 Mobility boardings")}
+</div>`);
 ```
 
 ## Station accessibility (ADA Title II)
@@ -89,12 +87,10 @@ ADA Section 223 requires transit agencies to provide paratransit service compara
 ADA Title II requires rail stations to maintain accessible routes. The metrics below show the share of scheduled service hours during which elevators and escalators were available system-wide across MARTA's 38 rail stations. A 98.5% target leaves roughly 11 minutes of downtime per unit per day at perfect performance — in practice, any single extended outage pulls the system average materially below the headline figure.
 
 ```js
-{
-  return html`<div class="status-row status-row--2col">
-    ${kpiCard("bsc_elevator_avail",  "Elevators",  "of scheduled service hours with elevator availability across all rail stations")}
-    ${kpiCard("bsc_escalator_avail", "Escalators", "of scheduled service hours with escalator availability across all rail stations")}
-  </div>`;
-}
+display(html`<div class="status-row status-row--2col">
+  ${kpiCard("bsc_elevator_avail",  "Elevators",  "of scheduled service hours with elevator availability across all rail stations")}
+  ${kpiCard("bsc_escalator_avail", "Escalators", "of scheduled service hours with escalator availability across all rail stations")}
+</div>`);
 ```
 
 ---
