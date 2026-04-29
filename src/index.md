@@ -47,7 +47,7 @@ title: Metro Atlanta Transit Equity & Access Tracker
   const q4Tracts  = withIncome.slice(withIncome.length - q1Count);
   const q1Ceiling = withIncome[q1Count - 1].median_household_income_usd;
   const fgMap     = new Map(gtfs.tracts.map(t => [t.geoid, t]));
-  const q1FGCount  = q1Tracts.filter(t => fgMap.get(t.geoid)?.has_fixed_guideway_access).length;
+  const q1FGCount  = q1Tracts.filter(t => fgMap.get(t.geoid)?.has_fixed_guideway_access_25pct).length;
   const q1BusCount = q1Tracts.filter(t => fgMap.get(t.geoid)?.has_frequent_bus_access).length;
   const q4BusCount = q4Tracts.filter(t => fgMap.get(t.geoid)?.has_frequent_bus_access).length;
   const equityPct  = (q1FGCount  / q1Tracts.length * 100).toFixed(1);

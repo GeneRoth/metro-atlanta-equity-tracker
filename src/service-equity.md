@@ -20,7 +20,7 @@ const gtfsMap   = new Map(gtfsData.tracts.map(t => [t.geoid, t]));
 
 # Service Equity
 
-Metro Atlanta's transit network spans 10 counties and four operators, but access is far from uniform. This analysis joins 2019–2023 ACS demographic estimates with weekday GTFS service data to map how transit availability aligns — or doesn't — with concentrated poverty, minority share, and limited English proficiency. Fixed-guideway access (rail and streetcar) is rarer than bus, but bus frequency varies widely across the region.
+Metro Atlanta's transit network spans 10 counties and four operators, but access is far from uniform. This analysis joins 2020–2024 ACS demographic estimates with weekday GTFS service data to map how transit availability aligns — or doesn't — with concentrated poverty, minority share, and limited English proficiency. Fixed-guideway access (rail and streetcar) is rarer than bus, but bus frequency varies widely across the region.
 
 ## Transit access by demographic profile
 
@@ -66,7 +66,7 @@ const overlay = view(Inputs.radio(
           _val:                 cfg ? (a[cfg.field] ?? 0) : 0,
           stop_count:           g.stop_count ?? 0,
           route_count:          g.route_count ?? 0,
-          has_fixed_guideway:   g.has_fixed_guideway_access ?? false,
+          has_fixed_guideway:   g.has_fixed_guideway_access_25pct ?? false,
           best_headway:         g.best_peak_headway_minutes ?? null,
           transit_desert:       g.transit_desert ?? true,
         },
