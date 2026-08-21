@@ -10,7 +10,8 @@ export default {
     {name: "Regional Coverage", path: "/regional-coverage"},
     {name: "Methodology", path: "/methodology"},
   ],
-  footer: "An independent civic analysis by <a href=\"https://generoth.com\">Gene Roth</a>. \
-Analysis released under <a href=\"https://creativecommons.org/licenses/by-nc/4.0/\">CC-BY-NC 4.0</a>. \
-Not affiliated with any transit agency.",
+  footer: "Independent civic analysis by Gene Roth · \
+Not a Title VI compliance finding, ADA determination, or legal advice · \
+Full disclaimer on the <a href=\"/methodology\">Methodology page</a> · \
+<a href=\"https://generoth.com\">generoth.com</a>",
 };

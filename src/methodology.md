@@ -112,6 +112,20 @@ An external technical review in April 2026 surfaced refinements that have been i
 
 ---
 
+## About this dashboard
+
+This dashboard is an independent civic analysis based on publicly available federal and operator data. It is not affiliated with MARTA, CobbLinc, Ride Gwinnett, Xpress (the Atlanta-region Transit Link Authority), the Federal Transit Administration, or any other government agency.
+
+It does not constitute a Title VI compliance finding, an ADA compliance determination, legal advice, or professional consulting services. Findings reflect snapshot analysis of public data; readers seeking authoritative information should consult the operators or appropriate federal authorities directly.
+
+Methodology choices, threshold selections, and analytical framings are documented above and on each tab. Readers are encouraged to evaluate whether those choices fit their use case before applying findings to specific decisions.
+
+Author: Gene Roth · [generoth.com](https://generoth.com)
+
+<!-- LLC_PLACEHOLDER: For federal compliance consulting in transit, aviation, and civil rights, contact Gene Roth Advisory, LLC. -->
+
+---
+
 ## Independence and license
 
 This analysis is independent civic work by [Gene Roth](https://generoth.com) and is not affiliated with, funded by, or reviewed by MARTA, CobbLinc, Gwinnett County Transit, the Atlanta-region Transit Link Authority, the FTA, or any other transit agency or government body. Methodology choices and any errors are the author's own.
